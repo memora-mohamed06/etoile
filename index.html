@@ -254,7 +254,7 @@
         <select id="sel-unit"><option>قطعة</option><option>علبة</option><option>كرتونة</option><option>كيس</option></select>
         <div class="row" style="margin-top:12px">
           <button class="btn" onclick="saveSetup()">💾 حفظ</button>
-          <button class="btn ghost" onclick="loadDemo()">🧪 بيانات تجريبية</button>
+          <button class="btn ghost" onclick="loadDemo()">🎲 بيانات تجريبية</button>
         </div>
       </div>
       <div class="card">
@@ -365,7 +365,7 @@
       <div class="row" style="justify-content:space-between">
         <h2 style="margin:0">📦 التوزيع</h2>
         <div class="row">
-          <button class="btn small ghost" id="btn-mode" onclick="toggleMode()">🧭 الوضع التوجيهي</button>
+          <button class="btn small ghost" id="btn-mode" onclick="toggleMode()">🎯 الوضع التوجيهي</button>
           <button class="btn small ghost" onclick="undoLast()">↩️ تراجع</button>
         </div>
       </div>
@@ -614,7 +614,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 "use strict";
 /* ================= STATE ================= */
 const LS_KEY = "etoile_dist_v2";
-const APP_VER = "v18";
+const APP_VER = "v37";
 const SHIFTS = ["ليلي","صباحي","وسط"];
 const DEFAULT_ZONES = {
   "ليلي": {
@@ -653,7 +653,7 @@ function unzonedBranches(shift){
   Object.keys(zonesOf(shift)||{}).forEach(n=>{ (zonesOf(shift)[n]||[]).forEach(zb=>{ inZones[zoneResolve(zb, brs)]=1; }); });
   return brs.filter(b=>!inZones[b]);
 }
-let S = load();
+let S = blank();  /* v20: filled by boot() from IndexedDB (or legacy localStorage) */
 
 function blank(){ return { users:[], branches:[], items:[], unit:"قطعة", units:{}, mk:{items:[],branches:[],units:{}}, tt:{items:[],branches:[],units:{}}, days:{}, skipped:[], session:null, sessionRole:null, ui:{}, shiftStart:null, cats:{}, secMap:{}, rcvCards:[], rcvPhotos:{}, msgs:[], zones:JSON.parse(JSON.stringify(DEFAULT_ZONES)), presence:{}, rcvLink:true, v15:1, autoLock:0, supa:{url:"https://spebqzgqsobodaxokyta.supabase.co", key:"sb_publishable_hBGGzyEomG479a5rXeMlKA_6E27Ubt4", email:"etoile-sync@etoile-app.com", pass:""}, outbox:[], seen:{}, orderRev:{}, setRev:{secmap:0,cats:0,ui:0,zones:0,rcvlink:0}, metaRev:{users:{},settings:{}} }; }
 function load(){
@@ -1057,7 +1057,7 @@ function loadDemo(){
   applyDist(S.items[0], S.branches[1], d.order[k(S.items[0],S.branches[1])]||0);
   applyDist(S.items[1], S.branches[2], d.order[k(S.items[1],S.branches[2])]||0);
   logAction("setup",{note:"تحميل بيانات تجريبية"});
-  renderAll(); toast("تم تحميل بيانات تجريبية 🧪");
+  renderAll(); toast("تم تحميل بيانات تجريبية 🎲");
 }
 function exportBackup(){
   const blob = new Blob([JSON.stringify(S,null,2)],{type:"application/json"});
@@ -1343,7 +1343,7 @@ function startDistribution(){
 function toggleMode(){
   guidedMode = !guidedMode;
   S.skipped = [];
-  document.getElementById("btn-mode").textContent = guidedMode ? "🧱 الوضع الحر" : "🧭 الوضع التوجيهي";
+  document.getElementById("btn-mode").textContent = guidedMode ? "🧱 الوضع الحر" : "🎯 الوضع التوجيهي";
   renderDist();
 }
 function renderDist(){
@@ -1493,7 +1493,7 @@ function renderBranchGrid(){
     const psTxt = SHIFTS.filter(s=>ps[s]>0).map(s=>s+" "+ps[s]).join(" · ");
     const b = document.createElement("button");
     b.className = "bcell "+st;
-    let stateTxt = st==="done" ? "✅ اكتمل" : st==="part" ? "🟡 باقي "+(v-dv) : "⬜ لم يُوزَّع";
+    let stateTxt = st==="done" ? "✅ اكتمل" : st==="part" ? "⏳ باقي "+(v-dv) : "⬜ لم يُوزَّع";
     b.innerHTML = '<div class="bname">'+esc(br)+'</div><div class="bqty">'+(st==="part" ? dv+" من "+v : v)+'</div><div class="bstate">'+stateTxt+'</div>'+(psTxt?'<div class="bshifts">'+esc(psTxt)+'</div>':"");
     b.onclick = ()=>{ document.querySelectorAll(".bcell.hl").forEach(x=>x.classList.remove("hl")); b.classList.add("hl"); cfOpen(curItem, br); };
     grid.appendChild(b);
@@ -1680,7 +1680,7 @@ function applyDist(it, br, newTotal, act, force){
   logAction(act==="reset" ? "reset" : act==="undo" ? "undo" : "dist", {it, br, prev, now:newTotal});
   save(); renderDist();
   const st = cellState(it,br);
-  toast(act==="reset" ? "تم التراجع عن "+br : st==="done" ? ("✅ "+br+" — "+it+" اكتمل") : ("🟡 "+br+" — باقي "+((cOrder()[k(it,br)]||0)-newTotal)), true);
+  toast(act==="reset" ? "تم التراجع عن "+br : st==="done" ? ("✅ "+br+" — "+it+" اكتمل") : ("⏳ "+br+" — باقي "+((cOrder()[k(it,br)]||0)-newTotal)), true);
   if(guidedMode) renderGuided();
   return true;
 }
@@ -1875,7 +1875,7 @@ function renderMonitor(){
     if(!p.last || e.t > p.last.t) p.last = e;
   });
   const rows = Object.values(perU).sort((a,b)=>(b.last?b.last.t:0)-(a.last?a.last.t:0));
-  document.getElementById("mon-users").innerHTML = (onl.length? '<div class="muted" style="margin-bottom:6px">🟢 نشط الآن ('+onl.length+'): '+onl.map(p=>esc(p.name||"")+(p.role==="rcv"?" 📥":"")).join("، ")+'</div>' : "")+(rows.length
+  document.getElementById("mon-users").innerHTML = (onl.length? '<div class="muted" style="margin-bottom:6px">● نشط الآن ('+onl.length+'): '+onl.map(p=>esc(p.name||"")+(p.role==="rcv"?" 📥":"")).join("، ")+'</div>' : "")+(rows.length
     ? '<table class="rep"><tr><th>المستخدم</th><th>الوردية</th><th>القسم</th><th>وزّع النهارده</th><th>خلايا</th><th>آخر حركة</th></tr>'+
       rows.map(p=>"<tr><td style='font-weight:700'>"+esc(p.user)+"</td><td>"+esc(p.shift||"—")+"</td><td>"+(p.sec?esc(p.sec):"—")+"</td><td>"+p.qty+"</td><td>"+p.cells.size+"</td><td style='font-size:12px'>"+(p.last? new Date(p.last.t).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})+" — "+actLabel(p.last.act)+(p.last.it?" "+esc(p.last.it):"") : "—")+"</td></tr>").join("")+"</table>"
     : '<div class="empty">لا توجد حركات اليوم بعد</div>');
@@ -1926,7 +1926,10 @@ function uuid(){
   if(crypto.randomUUID) return crypto.randomUUID();
   return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{ const r=Math.random()*16|0; return (c==='x'?r:(r&3|8)).toString(16); });
 }
-function supaCfg(){ return (S.supa && S.supa.url && S.supa.key && S.supa.email && S.supa.pass) ? S.supa : null; }
+function netCfg(){ return (S.supaNet && S.supaNet.url && S.supaNet.key && S.supaNet.email && S.supaNet.pass) ? S.supaNet : null; }
+function activeCfg(){ return (S.path==="net" && netCfg()) ? netCfg() : S.supa; }
+function supaCfg(){ const c=activeCfg(); return (c && c.url && c.key && c.email && c.pass) ? c : null; }
+function pathName(){ if(S.path==="net") return "إنترنت"; const c=activeCfg(); return (c && c.hub) ? "هَب" : "إنترنت"; }
 function supaStatus(msg){ const el=document.getElementById("supa-status"); if(el) el.textContent = msg||""; }
 async function supaAuth(){
   const c = supaCfg(); if(!c) throw new Error("no cfg");
@@ -1946,6 +1949,13 @@ function syncEnqueue(e){
   S.outbox.push(e); save(); syncSoon();
 }
 let syncTimer = null;
+function tryHubBack(){
+  if(S.path!=="net" || !S.supa || !S.supa.hub) return;
+  fetch(S.supa.url+"/health",{cache:"no-store"}).then(r=>{
+    if(r.ok){ S.path="hub"; save(); try{ logAction("setup",{note:"رجوع لمسار الهَب"}); }catch(e){} syncNow(true); }
+  }).catch(()=>{});
+}
+setInterval(tryHubBack, 60000);
 function syncSoon(){ if(syncTimer) return; syncTimer = setTimeout(()=>{ syncTimer=null; syncNow(); }, 3000); }
 let syncing = false;
 async function syncNow(manual){
@@ -1957,10 +1967,44 @@ async function syncNow(manual){
     await syncFlush();
     await syncPull();
     c.lastOk = Date.now(); save();
-    if(manual) supaStatus("✅ تمت المزامنة "+new Date().toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"}));
-  }catch(err){ if(manual) supaStatus("⚠️ فشل الاتصال — راجع البيانات والإنترنت"); }
+    if(manual) supaStatus("✅ تمت المزامنة "+new Date().toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"})+" · "+pathName());
+  }catch(err){
+    // the hub did not answer: try the internet path straight away with the same queue
+    if(S.path!=="net" && netCfg()){
+      S.path="net"; save(); syncing=false;
+      try{ logAction("setup",{note:"تحويل تلقائي لمسار الإنترنت"}); }catch(e){}
+      return syncNow(manual);
+    }
+    if(manual) supaStatus("⚠️ فشل الاتصال — راجع البيانات والإنترنت");
+  }
   syncing = false;
 }
+async function pushBranches(c,H,d,dayKey){
+  if(!S.branchSig) S.branchSig={};
+  const byBranch={};
+  const ord=d.order||{};
+  for(const k in ord){
+    const br=k.split("||")[1];
+    if(!br) continue;
+    (byBranch[br]=byBranch[br]||{})[k]=ord[k];
+  }
+  const rows=[];
+  const now=new Date().toISOString();
+  for(const br in byBranch){
+    const sig=JSON.stringify(byBranch[br]);
+    const key="a|"+dayKey+"|"+br;
+    if(S.branchSig[key]===sig) continue;
+    rows.push({ day:dayKey, otype:"a", branch:br, payload:{ items:byBranch[br] }, updated_at:now, _sig:sig, _key:key });
+  }
+  if(!rows.length) return;
+  const body=rows.map(r=>({day:r.day,otype:r.otype,branch:r.branch,payload:r.payload,updated_at:r.updated_at}));
+  const r=await fetch(c.url+"/rest/v1/order_branch", {method:"POST", headers:Object.assign({Prefer:"resolution=merge-duplicates"},H), body:JSON.stringify(body)});
+  if(!r.ok) return;
+  if(!S.branchRev) S.branchRev={};
+  rows.forEach(x=>{ S.branchSig[x._key]=x._sig; S.branchRev[x._key]=x.updated_at; });
+  save();
+}
+
 async function syncFlush(){
   const c = supaCfg(); if(!c) return;
   const tok = await supaAuth();
@@ -1998,13 +2042,23 @@ async function syncFlush(){
   // push today's orders (both types) so other devices get them
   const d = day(curDate);
   const rows2 = [];
-  if(Object.keys(d.order||{}).length) rows2.push({ day:curDate, otype:"a", payload:{ branches:S.branches||[], items:S.items||[], units:S.units||{}, order:d.order }, updated_at:new Date().toISOString() });
+  // push only when the order really changed, otherwise every sync would raise its
+  // updated_at and every other device would pull the whole day again
+  if(!S.orderSig) S.orderSig={};
+  const sigOf = (o)=>{ try{ return JSON.stringify(o); }catch(e){ return ""; } };
+  const sigA = sigOf(d.order||{});
+  if(Object.keys(d.order||{}).length && S.orderSig["a|"+curDate]!==sigA){
+    rows2.push({ day:curDate, otype:"a", payload:{ branches:S.branches||[], items:S.items||[], units:S.units||{}, order:d.order }, updated_at:new Date().toISOString() });
+  }
   if(d.order2 && Object.keys(d.order2).length) rows2.push({ day:curDate, otype:"m", payload:{ branches:S.mk.branches||[], items:S.mk.items||[], units:S.mk.units||{}, order:d.order2 }, updated_at:new Date().toISOString() });
   if(d.order3 && Object.keys(d.order3).length) rows2.push({ day:curDate, otype:"t", payload:{ branches:(S.tt||{}).branches||[], items:(S.tt||{}).items||[], units:(S.tt||{}).units||{}, order:d.order3 }, updated_at:new Date().toISOString() });
   if(rows2.length){
     const r2 = await fetch(c.url+"/rest/v1/orders", {method:"POST", headers:Object.assign({Prefer:"resolution=merge-duplicates"}, H), body:JSON.stringify(rows2)});
     if(!r2.ok) throw new Error("order push");
-    rows2.forEach(row=>{ S.orderRev[row.otype+"|"+row.day] = row.updated_at; });
+    rows2.forEach(row=>{ S.orderRev[row.otype+"|"+row.day] = row.updated_at; if(row.otype==="a") S.orderSig["a|"+row.day]=sigA; });
+    save();
+    // also push only the branches that changed, so other devices download a branch, not the whole day
+    try{ await pushBranches(c,H,d,curDate); }catch(e){}
   }
   // push changed users (incl. soft deletes) — last-writer-wins by rev
   if(!S.metaRev) S.metaRev = {users:{},settings:{}};
@@ -2037,17 +2091,60 @@ async function syncPull(){
     if(S.seen[row.id]) return;
     S.seen[row.id]=1; changed = true;
     day(row.day).log.push({ t:Date.parse(row.ts), id:row.id, act:row.act, it:row.item, br:row.branch, prev:row.prev, now:row.now, user:row.username, shift:row.shift, sec:row.sec||"-", ty:row.otype, d:row.day, note:row.note, remote:1 });
+    // a deletion event removes the line here too, even if this phone never pulled that branch
+    if(row.act==="order-edit" && Number(row.now)===0 && row.item && row.branch && (row.otype||"a")==="a"){
+      const ord=day(row.day).order||(day(row.day).order={});
+      const kk=row.item+"||"+row.branch;
+      if(ord[kk]!=null){ delete ord[kk]; changed = true; }
+    }
   });
   if(changed){ rebuildDist(curDate); save(); renderAll(); }
-  const r2 = await fetch(c.url+"/rest/v1/orders?day=eq."+curDate+"&select=day,otype,payload,updated_at", {headers:H});
-  if(r2.ok){
-    const orows = await r2.json();
+  // step 1: ask only which order types changed (a few hundred bytes), not the whole day (about 480 KB)
+  const r1 = await fetch(c.url+"/rest/v1/orders?day=eq."+curDate+"&select=day,otype,updated_at", {headers:H});
+  if(r1.ok){
+    const heads = await r1.json();
     let och = false;
-    orows.forEach(row=>{
-      const key = row.otype+"|"+row.day;
-      if(S.orderRev[key] && S.orderRev[key] >= row.updated_at) return;
-      applyRemoteOrder(row); och = true;
-    });
+    for(const h of heads){
+      const key = h.otype+"|"+h.day;
+      // the whole day is downloaded once; after that only the branches that changed
+      if(S.orderRev[key]) continue;
+      // step 2: fetch the payload only for the type that actually changed
+      const r2 = await fetch(c.url+"/rest/v1/orders?day=eq."+h.day+"&otype=eq."+encodeURIComponent(h.otype)+"&select=day,otype,payload,updated_at", {headers:H});
+      if(!r2.ok) continue;
+      const orows = await r2.json();
+      orows.forEach(row=>{
+        const k2 = row.otype+"|"+row.day;
+        if(S.orderRev[k2] && S.orderRev[k2] >= row.updated_at) return;
+        applyRemoteOrder(row); och = true;
+      });
+    }
+    // per-branch updates
+    try{
+      if(!S.branchRev) S.branchRev={};
+      const rh = await fetch(c.url+"/rest/v1/order_branch?day=eq."+curDate+"&select=branch,updated_at", {headers:H});
+      if(rh.ok){
+        const hs = await rh.json();
+        for(const h of hs){
+          const key = "a|"+curDate+"|"+h.branch;
+          if(S.branchRev[key] && S.branchRev[key] >= h.updated_at) continue;
+          const rb = await fetch(c.url+"/rest/v1/order_branch?day=eq."+curDate+"&otype=eq.a&branch=eq."+encodeURIComponent(h.branch)+"&select=payload,updated_at", {headers:H});
+          if(!rb.ok) continue;
+          const rs = await rb.json();
+          for(const row of rs){
+            const items = (row.payload && row.payload.items) || {};
+            const ord = day(curDate).order || (day(curDate).order={});
+            const br = h.branch;
+            // this payload is the full state of the branch: a line missing from it was deleted
+            for(const k3 in ord){
+              if(k3.split("||")[1]===br && !(k3 in items)) delete ord[k3];
+            }
+            for(const k2 in items) ord[k2]=items[k2];
+            S.branchRev[key] = row.updated_at;
+            och = true;
+          }
+        }
+      }
+    }catch(e){}
     if(och){ save(); renderAll(); renderTypeSeg(); }
   }
   // pull receiving events for today -> merge into cards, notify distributors
@@ -2433,7 +2530,7 @@ async function renderAnalytics(force){
     stat(fmtQty(r.need), "إجمالي المطلوب")+stat(fmtQty(r.got), "اتوزع فعلاً")+stat(pct+"%", "نسبة الإنجاز")+
     stat('<span style="direction:ltr;unicode-bidi:embed">'+r.doneCells+" / "+r.cells+'</span>', "خانة مكتملة")+stat(r.actions, "حركة توزيع")+stat(r.usersActive, "موزع نشط")+
     stat(fmtDurMS(r.avgMs), "متوسط زمن الصنف")+stat(r.overRows.length, "خانة زادت عن المطلوب")+
-    stat(fmtQty(r.rcvQty), "إجمالي مستلم")+stat(r.rcvCards, "كرت استلام")+stat((typeof presenceList==="function"?presenceList().length:0), "نشط الآن 🟢");
+    stat(fmtQty(r.rcvQty), "إجمالي مستلم")+stat(r.rcvCards, "كرت استلام")+stat((typeof presenceList==="function"?presenceList().length:0), "نشط الآن ●");
   // charts
   const days = Object.keys(r.perDay).sort().map(d=>({label:d.slice(5), value:Math.round((r.perDay[d]||0)*1000)/1000}));
   anaLine("ana-ch-days", days);
@@ -3035,7 +3132,7 @@ function applyDist(it, br, newTotal, act, force){
   logAction(act==="reset" ? "reset" : act==="undo" ? "undo" : "dist", {it, br, prev, now:newTotal});
   save(); renderDist();
   const st = cellState(it,br);
-  toast(act==="reset" ? "تم التراجع عن "+br : st==="done" ? ("✅ "+br+" — "+it+" اكتمل") : ("🟡 "+br+" — باقي "+r3((cOrder()[k(it,br)]||0)-newTotal)), true);
+  toast(act==="reset" ? "تم التراجع عن "+br : st==="done" ? ("✅ "+br+" — "+it+" اكتمل") : ("⏳ "+br+" — باقي "+r3((cOrder()[k(it,br)]||0)-newTotal)), true);
   if(guidedMode) renderGuided();
   return true;
 }
@@ -3579,7 +3676,7 @@ function renderLoad(){
   const pb = Object.keys(pend);
   const brsDone = {}; loads.forEach(e=>{ brsDone[e.br] = e; });
   let status = "لسه ما بدأتش";
-  if(started && !endEv) status = "🟢 جارية من "+fmtClock(started);
+  if(started && !endEv) status = "● جارية من "+fmtClock(started);
   if(endEv) status = "🏁 انتهت "+fmtClock(endEv.t)+" — المدة "+Math.round((endEv.t-started)/60000)+" دقيقة (المعتاد ينتهي "+tr.en+")";
   box.innerHTML =
     '<h2>🚚 التحميل</h2><div class="muted" style="margin-bottom:8px">اختار الرحلة. الأصناف اللي اتوزعت ولسه ما اتحملتش بتظهر لكل فرع، وبعد ما تحمّلها بتتسجل بالوقت واسمك.</div>'+
@@ -3750,18 +3847,7 @@ renderHeader = function(){
   if(curRole()==="load"){ document.querySelectorAll('#hdr-who button[onclick^="openMsgs"]').forEach(b=>b.style.display="none"); }
 };
 
-/* ---- one-time upgrade: receiving is now always linked to distribution ---- */
-if(!S.v15){ S.v15 = 1; S.rcvLink = true; if(!S.setRev) S.setRev = {}; S.setRev.rcvlink = Date.now(); save(); }
-
-/* ---- start the app (kept last so every function and variable above exists) ---- */
-applyUI();
-renderAll();
-renderLogin();
-
-if(S.session){
-  document.getElementById("ovl-login").classList.remove("show");
-  go(document.querySelector('nav.tabs button[data-scr="scr-dist"]'));
-}
+/* v20: the start sequence moved to _bootRender(), called after the state is loaded */
 
 /* ---- hosted version: offline cache + "new version" bar (only when served over http/https) ---- */
 function showUpdateBar(){
@@ -3945,7 +4031,7 @@ function canSeeLeft(){ const r = curRole(); return r==="dist" || r==="admin"; }
 function allTripStates(){ const out = {}; loadCfg().trips.forEach(t=>{ const m = brStates(t.n); if(Object.keys(m).length) out[t.n] = m; }); return out; }
 function stLine(o){
   const dk = o.dock ? " — كيدج "+o.dock : "";
-  if(o.state==="loading") return '🟡 بيتحمّل دلوقتي'+dk+' — بدأ '+fmtClock(o.start);
+  if(o.state==="loading") return '⏳ بيتحمّل دلوقتي'+dk+' — بدأ '+fmtClock(o.start);
   return '✅ اتحمّل ومشي'+dk+' — '+(o.start?'من '+fmtClock(o.start)+' ':'')+'إلى '+fmtClock(o.end||o.t);
 }
 function leftPanelHTML(){
@@ -3984,7 +4070,7 @@ function decorateLeft(){
       const old = b.querySelector(".bleft"); if(old) old.remove();
       if(info){
         const d = document.createElement("div"); d.className = "bleft"; d.style.cssText = "font-size:11px;font-weight:700;color:#b9770e;margin-top:3px";
-        d.textContent = info.state==="loading" ? "🟡 بيتحمّل"+(info.dock?" كيدج "+info.dock:"") : "🚚 اتحمّل "+fmtClock(info.t)+(info.dock?" كيدج "+info.dock:"");
+        d.textContent = info.state==="loading" ? "⏳ بيتحمّل"+(info.dock?" كيدج "+info.dock:"") : "🚚 اتحمّل "+fmtClock(info.t)+(info.dock?" كيدج "+info.dock:"");
         b.appendChild(d); b.style.outline = "2px solid #b9770e";
       }
     });
@@ -4001,7 +4087,7 @@ cfOpen = function(it, br){
   if(info){
     const w = document.getElementById("cf-warn"); if(!w) return;
     const d = document.createElement("div"); d.id = "cf-left"; d.className = "warn-box"; d.style.display = "block";
-    d.innerHTML = info.state==="loading" ? '🟡 <b>الفرع ده بيتحمّل دلوقتي</b>'+(info.dock?' (كيدج '+info.dock+')':'')+' — اللي هتوزعه دلوقتي غالباً مش هيلحق الرحلة دي.' : '🚚 <b>الفرع ده اتحمّل ومشي</b> الساعة '+fmtClock(info.t)+' ('+esc(tripTitle(info.trip))+') — اللي هتوزعه دلوقتي مش هيلحق الرحلة دي.';
+    d.innerHTML = info.state==="loading" ? '⏳ <b>الفرع ده بيتحمّل دلوقتي</b>'+(info.dock?' (كيدج '+info.dock+')':'')+' — اللي هتوزعه دلوقتي غالباً مش هيلحق الرحلة دي.' : '🚚 <b>الفرع ده اتحمّل ومشي</b> الساعة '+fmtClock(info.t)+' ('+esc(tripTitle(info.trip))+') — اللي هتوزعه دلوقتي مش هيلحق الرحلة دي.';
     w.parentNode.insertBefore(d, w);
   }
 };
@@ -4015,7 +4101,7 @@ function checkLoadAlerts(){
   fresh.forEach(k0=>_loadSeen[k0]=1);
   if(!fresh.length || !canSeeLeft()) return;
   fresh.forEach(k0=>{ const p = k0.split("|"), o = cur[k0];
-    toast(o.state==="loading" ? "🟡 "+p[0]+" بدأ التحميل"+(o.dock?" — كيدج "+o.dock:"")+" ("+tripTitle(p[1])+")" : "🚚 "+p[0]+" خلّص تحميل ومشي"+(o.dock?" (كيدج "+o.dock+")":"")+" — ماتوزعلوش حاجة تانية"); });
+    toast(o.state==="loading" ? "⏳ "+p[0]+" بدأ التحميل"+(o.dock?" — كيدج "+o.dock:"")+" ("+tripTitle(p[1])+")" : "🚚 "+p[0]+" خلّص تحميل ومشي"+(o.dock?" (كيدج "+o.dock+")":"")+" — ماتوزعلوش حاجة تانية"); });
   try{ if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){}
   try{ renderBranchGrid(); }catch(e){}
   const pb = document.getElementById("left-panel-body"); if(pb) pb.innerHTML = leftPanelHTML();
@@ -4052,7 +4138,7 @@ function loadStart(br){
   const trip = loadSel || loadAutoTrip(), dk = loadDock[dockKey(br,trip)];
   if(!dk){ toast("اختار رقم الكيدج الأول (1 إلى 9)"); return; }
   logAction("load", {it:"", br, prev:0, now:0, note:"رحلة "+trip+"|bstart|dock="+dk});
-  toast("🟡 بدأ تحميل "+br+" — كيدج "+dk); renderLoad(); syncSoon();
+  toast("⏳ بدأ تحميل "+br+" — كيدج "+dk); renderLoad(); syncSoon();
 }
 function lcOk(){
   const p = _lcPending; if(!p) return;
@@ -4097,7 +4183,7 @@ renderLoad = function(){
     const b = d.querySelector("summary b"), br = b ? b.textContent : "";
     const st = sts[br], btn = d.querySelector("button[data-br]");
     let h;
-    if(st && st.state==="loading") h = '<div class="warn-box" style="display:block;margin-top:6px">🟡 بيتحمّل — كيدج <b>'+esc(st.dock||"—")+'</b> — بدأ '+fmtClock(st.start)+'</div>';
+    if(st && st.state==="loading") h = '<div class="warn-box" style="display:block;margin-top:6px">⏳ بيتحمّل — كيدج <b>'+esc(st.dock||"—")+'</b> — بدأ '+fmtClock(st.start)+'</div>';
     else if(ldr) h = dockChips(br, trip, "setDock")+'<button class="btn ghost" style="margin:4px 0" data-br="'+esc(br)+'" onclick="loadStart(this.dataset.br)">▶️ بدء تحميل '+esc(br)+'</button>';
     else h = "";
     if(h && btn) btn.insertAdjacentHTML("beforebegin", h);
@@ -4141,9 +4227,945 @@ async function fastCheck(){
 }
 setInterval(fastCheck, 3000);
 
-/* initial render of the new login bits */
-renderLogin();
-try{ checkLoadAlerts(); }catch(e){}
+/* v20: boot() runs the start sequence once the state is loaded */
+
+/* ================= v19 perf patch ================= */
+let _IDX = {};
+function idxInvalidate(){ _IDX = {}; }
+function _idxFor(dayStr, ty){
+  const key = dayStr+"|"+ty;
+  const hit = _IDX[key]; if(hit) return hit;
+  const d = S.days[dayStr];
+  const ok = ty==='a' ? 'order' : (ty==='m' ? 'order2' : 'order3');
+  const ord = (d && d[ok]) || {};
+  const om = Object.create(null);
+  for(const kk in ord){ const v=ord[kk]; if(!v) continue; const p=kk.indexOf("||"); const it = p<0 ? kk : kk.slice(0,p); om[it]=(om[it]||0)+v; }
+  const rm = Object.create(null);
+  const cards = S.rcvCards||[];
+  for(let i=0;i<cards.length;i++){ const c=cards[i]; if(c.d===dayStr && (!ty || c.ty===ty)) rm[c.it]=(rm[c.it]||0)+(c.qty||0); }
+  const rec = {order:om, rcv:rm};
+  _IDX[key]=rec; return rec;
+}
+function itemOrderTotal(it){ const m=_idxFor(curDate,curType).order; return Math.round((m[it]||0)*1000)/1000; }
+function rcvTotalItem(it, ty){ const m=_idxFor(curDate,ty||curType).rcv; return Math.round((m[it]||0)*1000)/1000; }
+
+const _saveV18 = save;
+save = function(){ idxInvalidate(); return _saveV18.apply(this,arguments); };
+
+let _logCap = 400;
+const _renderLogV18 = renderLog;
+renderLog = function(){
+  idxInvalidate();
+  const d = day(curDate);
+  const box = document.getElementById("log-list");
+  if(!box) return _renderLogV18.apply(this,arguments);
+  if(!d.log.length){ box.innerHTML = '<div class="empty">لا توجد حركات بعد</div>'; return; }
+  const total = d.log.length;
+  const start = Math.max(0, total - _logCap);
+  const rows = d.log.slice(start).reverse().map(e=>{
+    const t = new Date(e.t).toLocaleTimeString("ar-EG",{hour:"2-digit",minute:"2-digit"});
+    let txt = actLabel(e.act);
+    if(e.act==="rcv") txt += ": <b>"+esc(e.it||"")+"</b> كمية <b>"+(e.now||0)+"</b>"+(e.note?" — "+esc(e.note.replace("استلام ","")):"");
+    else if(e.it) txt += ": <b>"+esc(e.it)+"</b> لفرع <b>"+esc(e.br||"")+"</b> ("+(e.prev||0)+" ← "+(e.now||0)+")";
+    else if(e.note) txt += ": "+esc(noteTxt(e))+(e.act==="load"&&e.br?" — <b>"+esc(e.br)+"</b>":"");
+    return '<div class="log-row"><span class="t">'+t+'</span><span class="pill shift">'+esc(e.shift)+'</span>'+(e.sec && e.sec!=="-" ? '<span class="pill">'+esc(e.sec)+'</span>' : '')+(e.ty&&e.ty!=='a'?'<span class="pill warn">'+typeName(e.ty)+'</span>':'')+'<span><b>'+esc(e.user)+'</b> — '+txt+'</span></div>';
+  }).join("");
+  box.innerHTML = rows + (start>0 ? '<div style="text-align:center;padding:10px"><button class="btn ghost" onclick="_logMore()">عرض '+Math.min(400,start)+' حركة أقدم (من '+total+')</button></div>' : '');
+};
+function _logMore(){ _logCap += 400; renderLog(); }
+
+["renderRecv","renderDist","renderOrder","renderReport","renderSetup","rebuildRcvLefts","renderAnalytics","renderMonitor"].forEach(n=>{
+  const f = window[n]; if(typeof f!=='function') return;
+  window[n] = function(){ idxInvalidate(); return f.apply(this,arguments); };
+});
+
+/* ================= v20: IndexedDB storage (localStorage only as fallback) ================= */
+const DB_NAME="etoile_db", DB_STORE="kv", LS_KEY_CORE="etoile_core_v20";
+let _IDB_OK=false, _LOADED=false, _saveTimer=null;
+
+function idbOpen(){
+  return new Promise((res,rej)=>{
+    if(!window.indexedDB) return rej(new Error("no indexedDB"));
+    let r; try{ r=indexedDB.open(DB_NAME,1); }catch(e){ return rej(e); }
+    r.onupgradeneeded=()=>{ try{ if(!r.result.objectStoreNames.contains(DB_STORE)) r.result.createObjectStore(DB_STORE); }catch(e){} };
+    r.onsuccess=()=>res(r.result);
+    r.onerror=()=>rej(r.error||new Error("idb error"));
+    r.onblocked=()=>rej(new Error("idb blocked"));
+  });
+}
+function idbLoad(){
+  return idbOpen().then(db=>new Promise((res,rej)=>{
+    let t; try{ t=db.transaction(DB_STORE,"readonly").objectStore(DB_STORE).get("state"); }catch(e){ return rej(e); }
+    t.onsuccess=()=>res(t.result||null); t.onerror=()=>rej(t.error);
+  }));
+}
+function idbSave(state){
+  idbOpen().then(db=>{
+    try{
+      const tx=db.transaction(DB_STORE,"readwrite");
+      tx.objectStore(DB_STORE).put(state,"state");
+    }catch(e){}
+  }).catch(()=>{});
+}
+function _coreSnapshot(){
+  return {users:S.users, branches:S.branches, items:S.items, unit:S.unit, units:S.units,
+    mk:S.mk, tt:S.tt, session:S.session, sessionRole:S.sessionRole, sessionSec:S.sessionSec,
+    ui:S.ui, zones:S.zones, cats:S.cats, secMap:S.secMap, setRev:S.setRev, orderRev:S.orderRev,
+    supa:S.supa, outbox:S.outbox, seen:S.seen, presence:S.presence, v15:S.v15, rcvLink:S.rcvLink,
+    skipped:S.skipped, shiftStart:S.shiftStart, autoLock:S.autoLock};
+}
+function _mirrorCore(){ try{ localStorage.setItem(LS_KEY_CORE, JSON.stringify(_coreSnapshot())); }catch(e){} }
+function _legacySave(){
+  try{ localStorage.setItem(LS_KEY, JSON.stringify(S)); return true; }
+  catch(e){
+    try{
+      const dates=Object.keys(S.days||{}).sort();
+      if(dates.length>2){ dates.slice(0,dates.length-2).forEach(d=>{ delete S.days[d]; }); localStorage.setItem(LS_KEY, JSON.stringify(S)); return true; }
+    }catch(e2){}
+    return false;
+  }
+}
+save = function(){
+  idxInvalidate();
+  if(!_LOADED) return;
+  if(_IDB_OK){ _mirrorCore(); if(!_saveTimer) _saveTimer=setTimeout(()=>{ _saveTimer=null; idbSave(S); },200); }
+  else { _legacySave(); }
+};
+function _flushNow(){ try{ if(!_LOADED) return; if(_IDB_OK) idbSave(S); else _legacySave(); }catch(e){} }
+window.addEventListener("pagehide",_flushNow);
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") _flushNow(); });
+
+const _syncNowV20 = syncNow;
+syncNow = async function(){ if(!_LOADED) return; return _syncNowV20.apply(this,arguments); };
+
+function _normalize(s){
+  if(!s || typeof s!=="object") return blank();
+  if(!s.days) s.days={};
+  if(!s.users) s.users=[];
+  if(!s.branches) s.branches=[];
+  if(!s.items) s.items=[];
+  if(!s.units) s.units={};
+  if(!s.mk) s.mk={items:[],branches:[],units:{}};
+  if(!s.tt) s.tt={items:[],branches:[],units:{}};
+  if(!s.outbox) s.outbox=[];
+  if(!s.seen) s.seen={};
+  if(!s.orderRev) s.orderRev={};
+  if(!s.setRev) s.setRev={secmap:0,cats:0,ui:0,zones:0,rcvlink:0};
+  if(!s.rcvCards) s.rcvCards=[];
+  if(!s.rcvPhotos) s.rcvPhotos={};
+  if(!s.msgs) s.msgs=[];
+  if(!s.ui) s.ui={};
+  if(!s.cats) s.cats={};
+  if(!s.secMap) s.secMap={};
+  if(!s.presence) s.presence={};
+  if(!s.zones) s.zones=JSON.parse(JSON.stringify(DEFAULT_ZONES));
+  if(!s.supa) s.supa={url:"",key:"",email:"",pass:""};
+  if(!s.skipped) s.skipped=[];
+  return s;
+}
+function _bootRender(){
+  if(!S.v15){ S.v15 = 1; S.rcvLink = true; if(!S.setRev) S.setRev = {}; S.setRev.rcvlink = Date.now(); save(); }
+  applyUI();
+  renderAll();
+  renderLogin();
+  if(S.session){
+    document.getElementById("ovl-login").classList.remove("show");
+    go(document.querySelector('nav.tabs button[data-scr="scr-dist"]'));
+  }
+  try{ checkLoadAlerts(); }catch(e){}
+}
+async function boot(){
+  let st=null;
+  try{ st = await idbLoad(); _IDB_OK = true; }catch(e){ _IDB_OK=false; }
+  if(st && st.days){ try{ localStorage.removeItem(LS_KEY); }catch(e){} }
+  if(!st){ try{ st = load(); }catch(e){ st=null; } }
+  S = _normalize(st);
+  _LOADED = true;
+  window.__booted = true;
+  _bootRender();
+}
+window.__bootedPromise = boot().catch(e=>{ try{ console.error("boot failed",e); S=_normalize(load()); _LOADED=true; window.__booted=true; _bootRender(); }catch(e2){} });
+/* v35: a phone that scanned the setup QR opens the hub with #sc=CODE */
+try{ applySetupFromHash(); }catch(e){}
+
+/* ---- v20.1: index validity checks (identity + count) so direct mutations can't go stale ---- */
+function _idxGet(dayStr, ty){
+  const key=dayStr+"|"+ty;
+  const d=S.days[dayStr];
+  const ok = ty==='a'?'order':(ty==='m'?'order2':'order3');
+  const ord=(d && d[ok]) || {};
+  const cards=S.rcvCards || [];
+  let rec=_IDX[key];
+  if(rec && rec.ordRef===ord && rec.rcvRef===cards && rec.rcvN===cards.length) return rec;
+  const om=Object.create(null);
+  for(const kk in ord){ const v=ord[kk]; if(!v) continue; const p=kk.indexOf("||"); const it=p<0?kk:kk.slice(0,p); om[it]=(om[it]||0)+v; }
+  const rm=Object.create(null);
+  for(let i=0;i<cards.length;i++){ const c=cards[i]; if(c.d===dayStr && (!ty || c.ty===ty)) rm[c.it]=(rm[c.it]||0)+(c.qty||0); }
+  rec={order:om, rcv:rm, ordRef:ord, rcvRef:cards, rcvN:cards.length};
+  _IDX[key]=rec; return rec;
+}
+itemOrderTotal = function(it){ const m=_idxGet(curDate,curType).order; return Math.round((m[it]||0)*1000)/1000; };
+rcvTotalItem = function(it, ty){ const m=_idxGet(curDate,ty||curType).rcv; return Math.round((m[it]||0)*1000)/1000; };
+["ordCellChange","clearOrder","applyRemoteOrder","onOrderFile","rebuildRcvLefts"].forEach(n=>{
+  const f=window[n]; if(typeof f!=="function") return;
+  window[n]=function(){ idxInvalidate(); return f.apply(this,arguments); };
+});
+
+/* ================= v21: ownership model (only the owner grants the supervisor role) ================= */
+function _numId(id){ const m=String(id||"").match(/(\d{6,})/); return m?Number(m[1]):Infinity; }
+function ownerId(){
+  if(S.ownerId && S.users.some(u=>u.id===S.ownerId)) return S.ownerId;
+  const admins=S.users.filter(u=>u.role==="admin" && !u.del);
+  if(!admins.length) return null;
+  let pick=admins.slice().sort((a,b)=>_numId(a.id)-_numId(b.id))[0];
+  S.ownerId=pick.id;
+  try{ logAction("setup",{note:"تحديد صاحب النظام تلقائياً: "+pick.name}); }catch(e){}
+  save();
+  return S.ownerId;
+}
+function isOwner(){ const u=curUser(); return !!(u && ownerId() && u.id===ownerId()); }
+function enforceOwner(){
+  const id=S.ownerId; if(!id) return false;
+  const u=S.users.find(x=>x.id===id); if(!u) return false;
+  let fixed=false;
+  if(u.del){ u.del=false; fixed=true; }
+  if(u.role!=="admin"){ u.role="admin"; fixed=true; }
+  if(fixed){ u.rev=Date.now(); save(); try{ logAction("setup",{note:"تم إرجاع حساب صاحب النظام بعد تغيير غير مسموح"}); }catch(e){} }
+  return fixed;
+}
+const _createFirstAdmin21 = createFirstAdmin;
+createFirstAdmin = function(){
+  const before=S.users.filter(u=>u.role==="admin" && !u.del).map(u=>u.id);
+  const r=_createFirstAdmin21.apply(this,arguments);
+  try{
+    const after=S.users.filter(u=>u.role==="admin" && !u.del);
+    if(!S.ownerId && after.length) S.ownerId=after[0].id;
+    if(after.length!==before.length || (S.ownerId && before.indexOf(S.ownerId)<0)) save();
+  }catch(e){}
+  return r;
+};
+const _addUser21 = addUser;
+addUser = function(){
+  const el=document.getElementById("nu-admin");
+  const wantAdmin=!!(el && el.checked);
+  if(wantAdmin && !isOwner()){
+    toast("⚠️ إنشاء حساب مشرف مسموح لصاحب النظام فقط");
+    try{ logAction("setup",{note:"محاولة مرفوضة: إنشاء مشرف من غير صاحب النظام"}); }catch(e){}
+    return;
+  }
+  const r=_addUser21.apply(this,arguments);
+  try{ if(wantAdmin && !S.ownerId){ const a=S.users.filter(u=>u.role==="admin" && !u.del); if(a.length) S.ownerId=a[0].id; save(); } }catch(e){}
+  return r;
+};
+const _delUser21 = delUser;
+delUser = function(id){
+  const u=S.users.find(x=>x.id===id);
+  if(u && u.id===ownerId()){ toast("⚠️ مش ممكن تحذف حساب صاحب النظام"); try{ logAction("setup",{note:"محاولة مرفوضة: حذف صاحب النظام"}); }catch(e){} return; }
+  if(u && u.role==="admin" && !isOwner()){ toast("⚠️ حذف حساب مشرف مسموح لصاحب النظام فقط"); try{ logAction("setup",{note:"محاولة مرفوضة: حذف مشرف من غير صاحب النظام"}); }catch(e){} return; }
+  return _delUser21.apply(this,arguments);
+};
+const _setUserRole21 = setUserRole;
+setUserRole = function(id,role,on){
+  const u=S.users.find(x=>x.id===id);
+  if(u && u.id===ownerId() && !isOwner()){ toast("⚠️ صلاحية صاحب النظام فقط"); return; }
+  if(u && u.role==="admin" && !isOwner()){ toast("⚠️ صلاحية صاحب النظام فقط"); return; }
+  return _setUserRole21.apply(this,arguments);
+};
+function setSupervisor(id,on){
+  if(!isOwner()){ toast("⚠️ ده صلاحية صاحب النظام فقط"); try{ logAction("setup",{note:"محاولة مرفوضة: تغيير إشراف من غير صاحب النظام"}); }catch(e){} return; }
+  const u=S.users.find(x=>x.id===id && !x.del); if(!u) return;
+  if(u.id===ownerId()){ toast("حساب صاحب النظام مالوش تغيير"); return; }
+  const from=(u.role==="admin")?"مشرف":"مستخدم";
+  if(on){ u.role="admin"; u.roles=[]; } else { u.role="user"; if(!u.roles||!u.roles.length) u.roles=["dist"]; }
+  u.rev=Date.now(); save(); renderSetup(); syncSoon();
+  logAction("setup",{note:(on?"ترقية لمشرف: ":"إلغاء إشراف: ")+u.name+" (كان "+from+")"});
+  toast(on?"✅ "+u.name+" بقى مشرف":"تم إلغاء إشراف "+u.name);
+}
+function decorateUserRows(){
+  try{
+    if(!isAdmin()) return;
+    const own=isOwner();
+    document.querySelectorAll("#users-list .user-row").forEach(row=>{
+      const btn=row.querySelector('button[onclick^="delUser"]');
+      const m=btn?btn.getAttribute("onclick").match(/delUser\('([^']+)'\)/):null;
+      let u=null;
+      if(m){ u=S.users.find(x=>x.id===m[1]); }
+      else { const nmEl=row.querySelector(".nm"); const nm=nmEl?nmEl.textContent.replace("صاحب النظام","").trim():""; u=S.users.find(x=>!x.del && x.name && nm.indexOf(x.name)===0); }
+      if(!u) return;
+      const id=u.id;
+      if(u.id===ownerId()){
+        if(!row.querySelector(".own-pill")){ const p=document.createElement("span"); p.className="pill ok own-pill"; p.textContent="صاحب النظام"; row.appendChild(p); }
+        return;
+      }
+      if(row.querySelector(".sup-btn")) return;
+      const isAdm=u.role==="admin";
+      const b=document.createElement("button");
+      b.className="btn small sup-btn"+(isAdm?" danger":" ghost");
+      b.textContent=isAdm?"إلغاء الإشراف":"ترقية لمشرف";
+      if(!own){ b.disabled=true; b.style.opacity=.45; b.title="صاحب النظام فقط"; }
+      else b.onclick=function(){ setSupervisor(id,!isAdm); };
+      row.appendChild(b);
+    });
+  }catch(e){}
+}
+const _rul21 = renderUsersList17;
+renderUsersList17 = function(){ const r=_rul21.apply(this,arguments); decorateUserRows(); return r; };
+const _renderSetup21 = renderSetup;
+renderSetup = function(){
+  const r=_renderSetup21.apply(this,arguments);
+  try{
+    const cb=document.getElementById("nu-admin");
+    if(cb){
+      const own=isOwner();
+      cb.disabled=!own;
+      let hint=document.getElementById("nu-admin-hint");
+      if(!hint){ hint=document.createElement("span"); hint.id="nu-admin-hint"; hint.className="muted"; hint.style.fontSize="12px"; cb.parentNode.insertBefore(hint,cb.nextSibling); }
+      hint.textContent = own ? "" : "(صاحب النظام فقط)";
+    }
+  }catch(e){}
+  return r;
+};
+const _syncPull21 = syncPull;
+syncPull = async function(){ const r=await _syncPull21.apply(this,arguments); try{ enforceOwner(); }catch(e){} return r; };
+
+/* ================= v22: device identity + waiting-for-approval screen ================= */
+function deviceKey(){
+  let k=null;
+  try{ k=localStorage.getItem("etoile_device_v1"); }catch(e){}
+  if(!k || !/^[A-Za-z0-9_-]{6,64}$/.test(k)){
+    k="d"+Math.random().toString(36).slice(2,10)+Date.now().toString(36).slice(-6);
+    try{ localStorage.setItem("etoile_device_v1",k); }catch(e){}
+  }
+  return k;
+}
+function deviceLabel(){
+  const ua=navigator.userAgent||"";
+  let n="جهاز";
+  if(/iPhone/.test(ua)) n="iPhone";
+  else if(/iPad/.test(ua)) n="iPad";
+  else if(/Android/.test(ua)) n="Android";
+  else if(/Windows/.test(ua)) n="Windows";
+  else if(/Macintosh/.test(ua)) n="Mac";
+  else if(/Linux/.test(ua)) n="Linux";
+  return n;
+}
+function showPendingScreen(){
+  if(document.getElementById("ovl-pending")) return;
+  const d=document.createElement("div");
+  d.id="ovl-pending";
+  d.style.cssText="position:fixed;inset:0;z-index:900;background:#0e5fa8;color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;text-align:center;direction:rtl";
+  d.innerHTML='<div style="max-width:420px"><div style="font-size:42px">⏳</div>'+
+    '<h2 style="margin:10px 0">الجهاز ده مستني موافقة المشرف</h2>'+
+    '<p style="opacity:.9;line-height:1.7">المشرف لازم يوافق على الجهاز ده قبل ما يبدأ الشغل.<br>لو مش عارف مين المشرف، ابعتله الكود اللي تحت.</p>'+
+    '<div style="background:rgba(255,255,255,.15);border-radius:12px;padding:10px;margin:14px 0;font-family:monospace;font-size:15px" dir="ltr">'+esc(deviceKey())+'</div>'+
+    '<div style="font-size:13px;opacity:.85">بيتم المحاولة تلقائياً كل ٥ ثواني</div></div>';
+  document.body.appendChild(d);
+}
+function hidePendingScreen(){ const d=document.getElementById("ovl-pending"); if(d) d.remove(); }
+(function(){
+  const orig=window.fetch.bind(window);
+  window.fetch=function(input,init){
+    let url="";
+    try{ url=typeof input==="string"?input:((input&&input.url)||""); }catch(e){}
+    if(/\/rest\/v1\//.test(url)){
+      init=init||{};
+      try{
+        const h=new Headers(init.headers||{});
+        h.set("X-Etoile-Device",deviceKey());
+        h.set("X-Etoile-Device-Name",deviceLabel());
+        init.headers=h;
+      }catch(e){}
+    }
+    return orig(input,init).then(r=>{
+      try{
+        if(r.status===403){
+          r.clone().json().then(j=>{ if(j && j.code==="pending"){ showPendingScreen(); setTimeout(()=>{ try{ syncNow(); }catch(e){} },5000); } }).catch(()=>{});
+        } else if(r.ok){ hidePendingScreen(); }
+      }catch(e){}
+      return r;
+    });
+  };
+})();
+
+
+/* ===== v33: one-time setup code =====
+   The admin's own phone encrypts the online login with a short code and leaves only
+   the ciphertext on the hub. The new phone types the code, fetches the ciphertext and
+   decrypts it on the phone. The hub never holds the login in readable form, and no
+   page the hub serves contains it. The code is single-use and expires. */
+const SC_ALPHABET="ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+/* qr.js — offline QR encoder. Byte mode, ECC level M, versions 1-6. No dependencies, no network. */
+(function (root) {
+  var EXP = new Array(512), LOG = new Array(256);
+  (function () {
+    var x = 1;
+    for (var i = 0; i < 255; i++) { EXP[i] = x; LOG[x] = i; x <<= 1; if (x & 0x100) x ^= 0x11d; }
+    for (var i = 255; i < 512; i++) EXP[i] = EXP[i - 255];
+  })();
+  function mul(a, b) { if (!a || !b) return 0; return EXP[LOG[a] + LOG[b]]; }
+  function genPoly(n) {
+    var p = [1];
+    for (var i = 0; i < n; i++) {
+      var q = new Array(p.length + 1).fill(0);
+      for (var j = 0; j < p.length; j++) { q[j] ^= p[j]; q[j + 1] ^= mul(p[j], EXP[i]); }
+      p = q;
+    }
+    return p;
+  }
+  function rsEnc(data, n) {
+    var g = genPoly(n), res = data.concat(new Array(n).fill(0));
+    for (var i = 0; i < data.length; i++) {
+      var f = res[i];
+      if (f) { for (var j = 1; j < g.length; j++) res[i + j] ^= mul(g[j], f); }
+      res[i] = 0;
+    }
+    return res.slice(data.length);
+  }
+  var TBL = { M: { 1: [10, [[1, 16]]], 2: [16, [[1, 28]]], 3: [26, [[1, 44]]], 4: [18, [[2, 32]]], 5: [24, [[2, 43]]], 6: [16, [[4, 27]]] } };
+  var ALIGN = { 1: [], 2: [6, 18], 3: [6, 22], 4: [6, 26], 5: [6, 30], 6: [6, 34] };
+  var ECL = { L: 1, M: 0, Q: 3, H: 2 };
+
+  function utf8(str) {
+    var out = [];
+    for (var i = 0; i < str.length; i++) {
+      var c = str.charCodeAt(i);
+      if (c < 0x80) out.push(c);
+      else if (c < 0x800) { out.push(0xc0 | (c >> 6), 0x80 | (c & 63)); }
+      else if (c < 0xd800 || c >= 0xe000) { out.push(0xe0 | (c >> 12), 0x80 | ((c >> 6) & 63), 0x80 | (c & 63)); }
+      else { i++; var cp = 0x10000 + ((c & 0x3ff) << 10) + (str.charCodeAt(i) & 0x3ff); out.push(0xf0 | (cp >> 18), 0x80 | ((cp >> 12) & 63), 0x80 | ((cp >> 6) & 63), 0x80 | (cp & 63)); }
+    }
+    return out;
+  }
+
+  function encode(text, ecl) {
+    ecl = ecl || 'M';
+    if (!TBL[ecl]) ecl = 'M';
+    var data = utf8(String(text));
+    var ver = 0, ecLen = 0, blocks = null, dataCw = 0;
+    for (var v = 1; v <= 6; v++) {
+      var t = TBL[ecl][v]; if (!t) continue;
+      var dc = 0; for (var i = 0; i < t[1].length; i++) dc += t[1][i][0] * t[1][i][1];
+      if (4 + 8 + data.length * 8 <= dc * 8) { ver = v; ecLen = t[0]; blocks = t[1]; dataCw = dc; break; }
+    }
+    if (!ver) return null;
+    var bits = [];
+    function push(val, n) { for (var i = n - 1; i >= 0; i--) bits.push((val >> i) & 1); }
+    push(4, 4); push(data.length, 8);
+    for (var i = 0; i < data.length; i++) push(data[i], 8);
+    var cap = dataCw * 8;
+    for (var i = 0; i < 4 && bits.length < cap; i++) bits.push(0);
+    while (bits.length % 8) bits.push(0);
+    var cws = [];
+    for (var i = 0; i < bits.length; i += 8) { var b = 0; for (var j = 0; j < 8; j++) b = (b << 1) | bits[i + j]; cws.push(b); }
+    var padBytes = [0xec, 0x11], pi = 0;
+    while (cws.length < dataCw) cws.push(padBytes[pi++ % 2]);
+    var dblocks = [], eblocks = [], off = 0;
+    for (var g = 0; g < blocks.length; g++) {
+      var nb = blocks[g][0], dn = blocks[g][1];
+      for (var k = 0; k < nb; k++) { var slice = cws.slice(off, off + dn); off += dn; dblocks.push(slice); eblocks.push(rsEnc(slice, ecLen)); }
+    }
+    var maxD = 0; for (var i = 0; i < dblocks.length; i++) if (dblocks[i].length > maxD) maxD = dblocks[i].length;
+    var out = [];
+    for (var i = 0; i < maxD; i++) for (var b2 = 0; b2 < dblocks.length; b2++) if (i < dblocks[b2].length) out.push(dblocks[b2][i]);
+    for (var i = 0; i < ecLen; i++) for (var b3 = 0; b3 < eblocks.length; b3++) out.push(eblocks[b3][i]);
+
+    var size = ver * 4 + 17;
+    var fn = [], m = [];
+    for (var r = 0; r < size; r++) { fn.push(new Array(size).fill(false)); m.push(new Array(size).fill(0)); }
+    function finder(r0, c0) {
+      for (var i = -1; i <= 7; i++) for (var j = -1; j <= 7; j++) {
+        var rr = r0 + i, cc = c0 + j;
+        if (rr < 0 || cc < 0 || rr >= size || cc >= size) continue;
+        var ring = (i >= 0 && i <= 6 && (j === 0 || j === 6)) || (j >= 0 && j <= 6 && (i === 0 || i === 6));
+        var core = i >= 2 && i <= 4 && j >= 2 && j <= 4;
+        m[rr][cc] = (ring || core) ? 1 : 0; fn[rr][cc] = true;
+      }
+    }
+    finder(0, 0); finder(0, size - 7); finder(size - 7, 0);
+    for (var i = 8; i < size - 8; i++) {
+      m[6][i] = (i % 2 === 0) ? 1 : 0; fn[6][i] = true;
+      m[i][6] = (i % 2 === 0) ? 1 : 0; fn[i][6] = true;
+    }
+    var ap = ALIGN[ver];
+    for (var a = 0; a < ap.length; a++) for (var b = 0; b < ap.length; b++) {
+      var cr = ap[a], cc2 = ap[b];
+      if ((cr === 6 && cc2 === 6) || (cr === 6 && cc2 === size - 7) || (cr === size - 7 && cc2 === 6)) continue;
+      for (var i = -2; i <= 2; i++) for (var j = -2; j <= 2; j++) {
+        m[cr + i][cc2 + j] = (Math.max(Math.abs(i), Math.abs(j)) !== 1) ? 1 : 0; fn[cr + i][cc2 + j] = true;
+      }
+    }
+    for (var i = 0; i < 9; i++) { fn[8][i] = true; fn[i][8] = true; }
+    for (var i = 0; i < 8; i++) { fn[8][size - 1 - i] = true; fn[size - 1 - i][8] = true; }
+    fn[size - 8][8] = true;
+
+    var dbits = [];
+    for (var i = 0; i < out.length; i++) for (var j = 7; j >= 0; j--) dbits.push((out[i] >> j) & 1);
+    var idx = 0, up = true;
+    for (var col = size - 1; col > 0; col -= 2) {
+      if (col === 6) col--;
+      for (var k = 0; k < size; k++) {
+        var row = up ? size - 1 - k : k;
+        for (var c = col; c > col - 2; c--) {
+          if (!fn[row][c]) { m[row][c] = idx < dbits.length ? dbits[idx++] : 0; }
+        }
+      }
+      up = !up;
+    }
+
+    function maskFn(k, r, c) {
+      switch (k) {
+        case 0: return (r + c) % 2 === 0;
+        case 1: return r % 2 === 0;
+        case 2: return c % 3 === 0;
+        case 3: return (r + c) % 3 === 0;
+        case 4: return (Math.floor(r / 2) + Math.floor(c / 3)) % 2 === 0;
+        case 5: return ((r * c) % 2) + ((r * c) % 3) === 0;
+        case 6: return (((r * c) % 2) + ((r * c) % 3)) % 2 === 0;
+        case 7: return (((r + c) % 2) + ((r * c) % 3)) % 2 === 0;
+      }
+      return false;
+    }
+    function withMask(k) {
+      var g2 = [];
+      for (var r = 0; r < size; r++) {
+        var row = [];
+        for (var c = 0; c < size; c++) row.push((!fn[r][c] && maskFn(k, r, c)) ? (m[r][c] ^ 1) : m[r][c]);
+        g2.push(row);
+      }
+      var dataBits = (ECL[ecl] << 3) | k;
+      var v2 = dataBits << 10;
+      for (var i = 4; i >= 0; i--) { if (v2 & (1 << (i + 10))) v2 ^= 0x537 << i; }
+      var fmt = ((dataBits << 10) | v2) ^ 0x5412;
+      for (var i = 0; i < 15; i++) {
+        var bit = ((fmt >> i) & 1) === 1 ? 1 : 0;
+        if (i < 6) g2[i][8] = bit;
+        else if (i < 8) g2[i + 1][8] = bit;
+        else g2[size - 15 + i][8] = bit;
+        if (i < 8) g2[8][size - i - 1] = bit;
+        else if (i < 9) g2[8][15 - i - 1 + 1] = bit;
+        else g2[8][15 - i - 1] = bit;
+      }
+      g2[size - 8][8] = 1;
+      return g2;
+    }
+    function penalty(g2) {
+      var score = 0, r, c, run;
+      for (r = 0; r < size; r++) {
+        run = 1;
+        for (c = 1; c < size; c++) { if (g2[r][c] === g2[r][c - 1]) run++; else { if (run >= 5) score += 3 + (run - 5); run = 1; } }
+        if (run >= 5) score += 3 + (run - 5);
+      }
+      for (c = 0; c < size; c++) {
+        run = 1;
+        for (r = 1; r < size; r++) { if (g2[r][c] === g2[r - 1][c]) run++; else { if (run >= 5) score += 3 + (run - 5); run = 1; } }
+        if (run >= 5) score += 3 + (run - 5);
+      }
+      for (r = 0; r < size - 1; r++) for (c = 0; c < size - 1; c++) {
+        var v = g2[r][c];
+        if (v === g2[r][c + 1] && v === g2[r + 1][c] && v === g2[r + 1][c + 1]) score += 3;
+      }
+      var p1 = [1, 0, 1, 1, 1, 0, 1, 0, 0, 0, 0], p2 = [0, 0, 0, 0, 1, 0, 1, 1, 1, 0, 1];
+      function hit(arr, i0, pat) { for (var k = 0; k < 11; k++) if (arr[i0 + k] !== pat[k]) return false; return true; }
+      for (r = 0; r < size; r++) for (c = 0; c <= size - 11; c++) { if (hit(g2[r], c, p1) || hit(g2[r], c, p2)) score += 40; }
+      for (c = 0; c < size; c++) {
+        var colv = []; for (r = 0; r < size; r++) colv.push(g2[r][c]);
+        for (r = 0; r <= size - 11; r++) { if (hit(colv, r, p1) || hit(colv, r, p2)) score += 40; }
+      }
+      var dark = 0;
+      for (r = 0; r < size; r++) for (c = 0; c < size; c++) dark += g2[r][c];
+      var pct = dark * 100 / (size * size);
+      score += Math.floor(Math.abs(pct - 50) / 5) * 10;
+      return score;
+    }
+    var best = null, bestScore = Infinity;
+    for (var k = 0; k < 8; k++) { var g3 = withMask(k); var s = penalty(g3); if (s < bestScore) { bestScore = s; best = g3; } }
+    return { size: size, version: ver, ecl: ecl, modules: best, text: String(text) };
+  }
+
+  function svg(qr, opts) {
+    opts = opts || {};
+    var q = opts.quiet == null ? 4 : opts.quiet;
+    var n = qr.size + q * 2, d = '';
+    for (var r = 0; r < qr.size; r++) for (var c = 0; c < qr.size; c++) if (qr.modules[r][c]) d += 'M' + (c + q) + ' ' + (r + q) + 'h1v1h-1z';
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + n + ' ' + n + '" shape-rendering="crispEdges" width="100%" height="100%">'
+      + '<rect width="' + n + '" height="' + n + '" fill="#fff"/><path d="' + d + '" fill="#000"/></svg>';
+  }
+
+  var api = { encode: encode, svg: svg };
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+  if (root) root.QR = api;
+})(typeof window !== 'undefined' ? window : null);
+
+/* scrypto.js — pure-JS crypto for the one-time setup code.
+   No WebCrypto: crypto.subtle does not exist when the hub is opened over plain
+   http on a LAN address, which is exactly how the phones reach it.
+   SHA-256 + HMAC-SHA256 + PBKDF2, then encrypt-then-MAC with a PRF keystream. */
+(function (root) {
+  var K = new Uint32Array([
+    0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+    0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+    0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+    0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+    0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+    0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+    0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+    0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2]);
+
+  function rotr(x, n) { return (x >>> n) | (x << (32 - n)); }
+
+  function sha256(bytes) {
+    var H = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+    var l = bytes.length;
+    var buf = new Uint8Array(((l + 9 + 63) >> 6) << 6);
+    buf.set(bytes); buf[l] = 0x80;
+    var dv = new DataView(buf.buffer);
+    dv.setUint32(buf.length - 8, Math.floor(l * 8 / 4294967296));
+    dv.setUint32(buf.length - 4, (l * 8) >>> 0);
+    var w = new Uint32Array(64);
+    for (var off = 0; off < buf.length; off += 64) {
+      for (var i = 0; i < 16; i++) w[i] = dv.getUint32(off + i * 4);
+      for (i = 16; i < 64; i++) {
+        var x = w[i - 15], y = w[i - 2];
+        var s0 = (rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3)) >>> 0;
+        var s1 = (rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10)) >>> 0;
+        w[i] = (w[i - 16] + s0 + w[i - 7] + s1) >>> 0;
+      }
+      var a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+      for (i = 0; i < 64; i++) {
+        var S1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
+        var ch = ((e & f) ^ ((~e) & g)) >>> 0;
+        var t1 = (h + S1 + ch + K[i] + w[i]) >>> 0;
+        var S0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
+        var maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
+        var t2 = (S0 + maj) >>> 0;
+        h = g; g = f; f = e; e = (d + t1) >>> 0; d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+      }
+      H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+      H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+    }
+    var out = new Uint8Array(32), odv = new DataView(out.buffer);
+    for (i = 0; i < 8; i++) odv.setUint32(i * 4, H[i]);
+    return out;
+  }
+
+  function hmac(key, msg) {
+    if (key.length > 64) key = sha256(key);
+    var k = new Uint8Array(64); k.set(key);
+    var ip = new Uint8Array(64 + msg.length), op = new Uint8Array(96);
+    for (var i = 0; i < 64; i++) { ip[i] = k[i] ^ 0x36; op[i] = k[i] ^ 0x5c; }
+    ip.set(msg, 64);
+    op.set(sha256(ip), 64);
+    return sha256(op);
+  }
+
+  function pbkdf2(pass, salt, iters, len) {
+    var out = new Uint8Array(len), done = 0, blocks = Math.ceil(len / 32);
+    for (var b = 1; b <= blocks; b++) {
+      var sb = new Uint8Array(salt.length + 4); sb.set(salt);
+      new DataView(sb.buffer).setUint32(salt.length, b);
+      var u = hmac(pass, sb), t = new Uint8Array(u);
+      for (var i = 1; i < iters; i++) {
+        u = hmac(pass, u);
+        for (var j = 0; j < 32; j++) t[j] ^= u[j];
+      }
+      for (j = 0; j < 32 && done < len; j++) out[done++] = t[j];
+    }
+    return out;
+  }
+
+  function utf8(str) {
+    var s = unescape(encodeURIComponent(String(str))), a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 0xff;
+    return a;
+  }
+  function hex(b) {
+    var s = "";
+    for (var i = 0; i < b.length; i++) s += (b[i] < 16 ? "0" : "") + b[i].toString(16);
+    return s;
+  }
+  function b64(buf) {
+    var s = "";
+    for (var i = 0; i < buf.length; i++) s += String.fromCharCode(buf[i]);
+    return (typeof btoa === "function") ? btoa(s) : Buffer.from(s, "binary").toString("base64");
+  }
+  function unb64(str) {
+    var s = (typeof atob === "function") ? atob(str) : Buffer.from(str, "base64").toString("binary");
+    var a = new Uint8Array(s.length);
+    for (var i = 0; i < s.length; i++) a[i] = s.charCodeAt(i) & 0xff;
+    return a;
+  }
+  function cat(parts) {
+    var n = 0, i;
+    for (i = 0; i < parts.length; i++) n += parts[i].length;
+    var out = new Uint8Array(n), o = 0;
+    for (i = 0; i < parts.length; i++) { out.set(parts[i], o); o += parts[i].length; }
+    return out;
+  }
+  function eq(a, b) {
+    if (a.length !== b.length) return false;
+    var d = 0;
+    for (var i = 0; i < a.length; i++) d |= a[i] ^ b[i];
+    return d === 0;
+  }
+
+  var ITERS = 30000, SALT = "etoile-setup-salt";
+
+  function keyBytes(code) {
+    return pbkdf2(utf8("etoile-setup:" + String(code)), utf8(SALT), ITERS, 32);
+  }
+  function scId(code) {
+    return hex(sha256(utf8("etoile-setup-id:" + String(code)))).slice(0, 32);
+  }
+  function ksBlock(key, iv, ctr) {
+    var m = new Uint8Array(iv.length + 4); m.set(iv);
+    new DataView(m.buffer).setUint32(iv.length, ctr >>> 0);
+    return hmac(key, m);
+  }
+  function rnd(n) {
+    var a = new Uint8Array(n);
+    if (typeof crypto !== "undefined" && crypto.getRandomValues) crypto.getRandomValues(a);
+    else for (var i = 0; i < n; i++) a[i] = Math.floor(Math.random() * 256);
+    return a;
+  }
+  function scSeal(code, text) {
+    var key = keyBytes(code), iv = rnd(12), pt = utf8(text);
+    var ct = new Uint8Array(pt.length), i = 0, ctr = 0;
+    while (i < pt.length) {
+      var blk = ksBlock(key, iv, ctr++);
+      for (var j = 0; j < 32 && i < pt.length; j++) ct[i] = pt[i] ^ blk[j], i++;
+    }
+    var tag = hmac(key, cat([utf8("tag"), iv, ct])).slice(0, 16);
+    return { v: 2, iv: b64(iv), ct: b64(ct), tag: b64(tag) };
+  }
+  function scOpen(code, blobStr) {
+    var b = JSON.parse(blobStr);
+    if (!b || b.v !== 2) throw new Error("old code format");
+    var key = keyBytes(code), iv = unb64(b.iv), ct = unb64(b.ct), tag = unb64(b.tag);
+    var want = hmac(key, cat([utf8("tag"), iv, ct])).slice(0, 16);
+    if (!eq(want, tag)) throw new Error("bad tag");
+    var pt = new Uint8Array(ct.length), i = 0, ctr = 0;
+    while (i < ct.length) {
+      var blk = ksBlock(key, iv, ctr++);
+      for (var j = 0; j < 32 && i < ct.length; j++) pt[i] = ct[i] ^ blk[j], i++;
+    }
+    var s = "";
+    for (i = 0; i < pt.length; i++) s += String.fromCharCode(pt[i]);
+    try { return decodeURIComponent(escape(s)); } catch (e) { return s; }
+  }
+
+  var api = { sha256: sha256, hmac: hmac, pbkdf2: pbkdf2, keyBytes: keyBytes, scId: scId, scSeal: scSeal, scOpen: scOpen, utf8: utf8, hex: hex };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  if (root) root.SC = api;
+})(typeof window !== "undefined" ? window : null);
+
+/* ---- v35: offline QR for the one-time setup code ---- */
+function scRand(n){ const a=new Uint8Array(n); crypto.getRandomValues(a); let out=""; for(let i=0;i<n;i++) out+=SC_ALPHABET[a[i]%SC_ALPHABET.length]; return out; }
+function scFmt(c){ return c.slice(0,4)+"-"+c.slice(4,8); }
+function scNorm(c){ return String(c||"").toUpperCase().replace(/[^A-Z0-9]/g,""); }
+/* v36: WebCrypto is not available when the hub is opened over plain http on a LAN
+   address, so the setup code uses the pure-JS primitives in SC (scrypto.js). */
+function b64(buf){ return btoa(String.fromCharCode.apply(null, new Uint8Array(buf))); }
+function unb64(str){ const bin=atob(str); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return a; }
+function scId(code){ return SC.scId(code); }
+function hubDenyMsg(body){
+  try{
+    const j=JSON.parse(body||"{}");
+    if(j && (j.code==="pending" || /موافقة/.test(String(j.message||"")))) return "الجهاز ده لسه مستني موافقة المشرف — خليه يوافق عليه من صفحة حالة الهَب وبعدين جرّب الكود تاني";
+    if(j && j.message) return "الهَب رفض الطلب: "+j.message;
+  }catch(e){}
+  return "";
+}
+function ownNetConfig(){
+  const n=netCfg(); if(n) return {url:n.url,key:n.key,email:n.email,pass:n.pass};
+  if(S.supa && S.supa.url && !S.supa.hub && S.supa.pass) return {url:S.supa.url,key:S.supa.key,email:S.supa.email,pass:S.supa.pass};
+  return null;
+}
+async function newSetupCode(){
+  const cfg=ownNetConfig();
+  if(!cfg){ toast("اكتب بيانات حساب الإنترنت على الموبايل ده الأول واحفظ"); return null; }
+  const code=scRand(8);
+  const blob=SC.scSeal(code, JSON.stringify(cfg));
+  const id=scId(code);
+  const row={ id, blob:JSON.stringify(blob), exp:new Date(Date.now()+15*60000).toISOString(), used:false, made:new Date().toISOString() };
+  const c=supaCfg(); if(!c){ toast("مفيش اتصال"); return null; }
+  const tok=await supaAuth();
+  const r=await fetch(c.url+"/rest/v1/setup_codes", {method:"POST", headers:{"apikey":c.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json","Prefer":"resolution=merge-duplicates"}, body:JSON.stringify([row])});
+  if(!r.ok){ toast(hubDenyMsg(await r.text().catch(()=>"")) || "مقدرتش أحفظ الكود على الهَب"); return null; }
+  try{ logAction("setup",{note:"توليد كود تجهيز"}); }catch(e){}
+  return scFmt(code);
+}
+async function useSetupCode(input){
+  const code=scNorm(input);
+  if(code.length!==8){ toast("الكود ٨ حروف"); return false; }
+  const c=supaCfg(); if(!c){ toast("مفيش اتصال"); return false; }
+  const tok=await supaAuth();
+  const id=scId(code);
+  const r=await fetch(c.url+"/rest/v1/setup_codes?id=eq."+id+"&select=blob,exp,used", {headers:{"apikey":c.key,"Authorization":"Bearer "+tok}});
+  if(!r.ok){ const m=hubDenyMsg(await r.text().catch(()=>"")); toast(m||"مقدرتش أقرأ الكود"); try{ const el=document.getElementById("setup-code-msg"); if(el&&m) el.textContent=m; }catch(e){} return false; }
+  const rows=await r.json();
+  if(!rows.length){ toast("الكود غلط أو اتستخدم"); return false; }
+  const row=rows[0];
+  if(row.used){ toast("الكود اتستخدم قبل كده"); return false; }
+  if(row.exp && Date.parse(row.exp) < Date.now()){ toast("الكود انتهت صلاحيته"); return false; }
+  let cfg;
+  try{ cfg=JSON.parse(SC.scOpen(code, row.blob)); }catch(e){ toast("مقدرتش أفتح الكود"); return false; }
+  if(!cfg || !cfg.url){ toast("الكود مش سليم"); return false; }
+  S.supaNet={url:cfg.url, key:cfg.key, email:cfg.email, pass:cfg.pass, tok:null, rt:null, exp:0};
+  S.path="hub";
+  save();
+  try{ await fetch(c.url+"/rest/v1/setup_codes?id=eq."+id, {method:"PATCH", headers:{"apikey":c.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"}, body:JSON.stringify({used:true})}); }catch(e){}
+  try{ logAction("setup",{note:"جهاز اتظبط بكود تجهيز"}); }catch(e){}
+  toast("تم ✅ الموبايل ده بقى عنده مسار الإنترنت");
+  return true;
+}
+function ensureSetupCard(){
+  if(typeof isAdmin!=="function" || !isAdmin()) return;
+  const body=document.getElementById("setup-body"); if(!body) return;
+  if(document.getElementById("setup-code-card")) return;
+  const d=document.createElement("div");
+  d.className="card"; d.id="setup-code-card";
+  d.innerHTML='<div class="h">تجهيز موبايل جديد (كود أو QR لمرة واحدة)</div>'
+   +'<div class="muted" style="font-size:12px;margin-bottom:8px">الكود بيتبعت مشفّر للهَب، والموبايل الجديد بيفتحه بالكود ده. الهَب مش بيشوف بيانات الدخول، ومفيش صفحة فيها البيانات دي.</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">'
+   +'<button class="btn" onclick="window.__newSetupCode()">توليد كود</button>'
+   +'<input id="setup-code-out" readonly placeholder="الكود هيظهر هنا" style="flex:1;min-width:140px;text-align:center;font-size:16px;letter-spacing:2px">'
+   +'</div>'
+   +'<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:10px">'
+   +'<input id="setup-code-in" placeholder="اكتب الكود هنا (على الموبايل الجديد)" style="flex:1;min-width:140px;text-align:center;letter-spacing:2px">'
+   +'<button class="btn ok" onclick="window.__useSetupCode()">استخدام الكود</button>'
+   +((("BarcodeDetector" in window) && window.isSecureContext) ? '<button class="btn ghost" onclick="window.__scanSetupQR()">📷 مسح QR</button>' : '')
+   +'</div>'
+   +'<div id="setup-qr-wrap" style="display:none;margin-top:12px;text-align:center">'
+   +'<div id="setup-qr" style="width:210px;height:210px;margin:0 auto;background:#fff;padding:8px;border:1px solid #d7dde5;border-radius:12px"></div>'
+   +'<div class="muted" style="font-size:12px;margin-top:8px">الموبايل الجديد: افتح كاميرا الموبايل وصوّر الكود ده — هيفتح النظام ويظبط نفسه لوحده. أو اكتب الكود اللي فوق.</div>'
+   +'<div id="setup-qr-warn" class="muted" style="display:none;font-size:12px;color:#b45309;margin-top:6px"></div>'
+   +'</div>'
+   +'<div id="setup-qr-scan" style="display:none;margin-top:10px"></div>'
+   +'<div id="setup-code-msg" class="muted" style="font-size:12px;margin-top:6px"></div>';
+  body.insertBefore(d, body.firstChild);
+  window.__newSetupCode=async()=>{
+    const out=document.getElementById("setup-code-out"), msg=document.getElementById("setup-code-msg");
+    out.value="..."; const code=await newSetupCode();
+    if(!code){ out.value=""; return; }
+    out.value=code;
+    try{ renderSetupQR(code); }catch(e){}
+    msg.textContent="الكود صالح ١٥ دقيقة ولمرة واحدة — اكتبه على الموبايل الجديد أو صوّر الـQR بكاميرا الموبايل.";
+  };
+  window.__useSetupCode=async()=>{
+    const inp=document.getElementById("setup-code-in"), msg=document.getElementById("setup-code-msg");
+    const ok=await useSetupCode(inp.value);
+    msg.textContent = ok ? "تم ربط الموبايل بمسار الإنترنت ✅" : "الكود مش مظبوط";
+    if(ok){ inp.value=""; }
+  };
+}
+
+/* ---- v35: QR of the one-time setup code (offline, no external library) ---- */
+function setupUrlFor(code){
+  let origin="";
+  try{ origin = String(location.origin||"").replace(/\/+$/,""); }catch(e){}
+  if(!origin || origin==="null") origin="";
+  return (origin ? origin + "/" : "") + "#sc=" + String(code||"");
+}
+function renderSetupQR(code){
+  const box=document.getElementById("setup-qr"); if(!box) return;
+  const wrap=document.getElementById("setup-qr-wrap");
+  const url=setupUrlFor(code);
+  let q=null;
+  try{ q = window.QR ? window.QR.encode(url, "M") : null; }catch(e){ q=null; }
+  if(!q){ if(wrap) wrap.style.display="none"; return; }
+  box.innerHTML = window.QR.svg(q, {quiet:4});
+  if(wrap) wrap.style.display="block";
+  const warn=document.getElementById("setup-qr-warn");
+  if(warn){
+    const hn=String(location.hostname||"");
+    const local = hn==="localhost" || hn==="127.0.0.1" || hn==="0.0.0.0" || hn==="";
+    warn.style.display = local ? "block" : "none";
+    warn.textContent = local ? "إنت فاتح الهَب من localhost — افتحه من عنوان الشبكة (زي 192.168.x.x) عشان كاميرا الموبايل تفتح العنوان الصح." : "";
+  }
+}
+window.__scanSetupQR=async()=>{
+  const msg=document.getElementById("setup-code-msg"), holder=document.getElementById("setup-qr-scan");
+  let stream=null;
+  try{
+    const det=new window.BarcodeDetector({formats:["qr_code"]});
+    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"environment"}});
+    const v=document.createElement("video"); v.id="setup-qr-video"; v.autoplay=true; v.muted=true; v.playsInline=true;
+    v.srcObject=stream; v.style.cssText="width:100%;max-width:320px;border-radius:12px;display:block;margin:8px auto";
+    holder.innerHTML=""; holder.appendChild(v); holder.style.display="block";
+    if(msg) msg.textContent="وجّه الكاميرا على كود الـQR";
+    const t0=Date.now();
+    const stop=()=>{ try{ if(stream) stream.getTracks().forEach(t=>t.stop()); }catch(e){} holder.style.display="none"; };
+    const tick=async()=>{
+      if(Date.now()-t0>45000 || !document.getElementById("setup-qr-video")){ stop(); return; }
+      try{
+        const codes=await det.detect(v);
+        if(codes && codes.length){
+          const raw=String(codes[0].rawValue||"");
+          const mm=raw.match(/[#&]sc=([A-Za-z0-9\-]+)/);
+          const code=mm?mm[1]:raw;
+          stop();
+          const inp=document.getElementById("setup-code-in"); if(inp) inp.value=code;
+          const ok=await useSetupCode(code);
+          if(msg) msg.textContent = ok ? "تم ربط الموبايل من الـQR ✅" : "كود الـQR مش مظبوط أو انتهت صلاحيته";
+          return;
+        }
+      }catch(e){}
+      setTimeout(tick, 300);
+    };
+    tick();
+  }catch(e){
+    try{ if(stream) stream.getTracks().forEach(t=>t.stop()); }catch(e2){}
+    if(holder) holder.style.display="none";
+    if(msg) msg.textContent="الكاميرا مش متاحة هنا — صوّر الـQR بكاميرا الموبايل العادية، أو اكتب الكود.";
+  }
+};
+async function applySetupFromHash(){
+  let code="";
+  try{
+    const m=String(location.hash||"").match(/[#&]sc=([A-Za-z0-9\-]+)/);
+    if(!m) return;
+    code=m[1];
+    try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  }catch(e){ return; }
+  try{ await (window.__bootedPromise||Promise.resolve()); }catch(e){}
+  try{ go(document.querySelector('nav.tabs button[data-scr="scr-setup"]')); }catch(e){}
+  let ok=false;
+  try{ ok=await useSetupCode(code); }catch(e){ ok=false; }
+  try{
+    const msg=document.getElementById("setup-code-msg");
+    if(msg) msg.textContent = ok ? "تم ربط الموبايل بمسار الإنترنت من الـQR ✅" : "كود الـQR مش مظبوط أو انتهت صلاحيته";
+  }catch(e){}
+  try{ toast(ok ? "الموبايل ده اتظبط من الـQR ✅" : "كود الـQR مش مظبوط"); }catch(e){}
+}
+
+const _renderSetupV33 = renderSetup;
+renderSetup = function(){ const r=_renderSetupV33.apply(this,arguments); try{ ensureSetupCard(); }catch(e){} return r; };
+
+/* ================= v23/v25: auto-configure to the site hub that served this page ================= */
+function applyHubConfig(){
+  try{
+    if(!window.ETOILE_HUB) return;
+    if(!S.supa) S.supa={url:"",key:"",email:"",pass:""};
+    // keep the internet path aside before the hub takes over the main config
+    if(window.ETOILE_NET && window.ETOILE_NET.url && window.ETOILE_NET.key){
+      if(!S.supaNet || S.supaNet.url!==window.ETOILE_NET.url){
+        S.supaNet={url:window.ETOILE_NET.url, key:window.ETOILE_NET.key, email:window.ETOILE_NET.email||"", pass:window.ETOILE_NET.pass||"", tok:null, rt:null, exp:0};
+      }
+    } else if(!S.supaNet && S.supa && S.supa.url && !S.supa.hub && S.supa.pass){
+      S.supaNet=Object.assign({},S.supa);
+    }
+    // the page came from the hub, so the hub is the main path; anything the phone
+    // already had (its own online login) becomes the fallback path
+    if(!S.supa.url || S.supa.url!==window.ETOILE_HUB || !S.supa.hub){
+      S.supa={url:window.ETOILE_HUB, key:"hub", email:"hub@site", pass:"hub", hub:true, lastOk:(S.supa&&S.supa.lastOk)||0};
+      if(S.path==="net" && !netCfg()) S.path="hub";
+      try{ save(); }catch(e){}
+      try{ logAction("setup",{note:"ربط الجهاز بالهَب: "+window.ETOILE_HUB}); }catch(e){}
+    }
+  }catch(e){}
+}
+const _bootRenderV25 = _bootRender;
+_bootRender = function(){ applyHubConfig(); return _bootRenderV25.apply(this,arguments); };
 
 </script>
 </body>
