@@ -614,7 +614,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 "use strict";
 /* ================= STATE ================= */
 const LS_KEY = "etoile_dist_v2";
-const APP_VER = "v38";
+const APP_VER = "v39";
 const SHIFTS = ["ليلي","صباحي","وسط"];
 const DEFAULT_ZONES = {
   "ليلي": {
@@ -5013,7 +5013,7 @@ async function useSetupCode(input){
   try{ cfg=JSON.parse(SC.scOpen(code, row.blob)); }catch(e){ toast("مقدرتش أفتح الكود"); return false; }
   if(!cfg || !cfg.url){ toast("الكود مش سليم"); return false; }
   S.supaNet={url:cfg.url, key:cfg.key, email:cfg.email, pass:cfg.pass, tok:null, rt:null, exp:0};
-  S.path="hub";
+  S.path="net";
   save();
   try{ await fetch(c.url+"/rest/v1/setup_codes?id=eq."+id, {method:"PATCH", headers:{"apikey":c.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"}, body:JSON.stringify({used:true})}); }catch(e){}
   try{ logAction("setup",{note:"جهاز اتظبط بكود تجهيز"}); }catch(e){}
