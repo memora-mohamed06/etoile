@@ -614,7 +614,7 @@ t.sheetStubs=true}if(t.type=="array"){t.type="binary";var a=xk(e,t);t.type="arra
 "use strict";
 /* ================= STATE ================= */
 const LS_KEY = "etoile_dist_v2";
-const APP_VER = "v39";
+const APP_VER = "v40";
 const SHIFTS = ["ليلي","صباحي","وسط"];
 const DEFAULT_ZONES = {
   "ليلي": {
@@ -4999,23 +4999,19 @@ async function useSetupCode(input){
   if(code.length!==8){ toast("الكود ٨ حروف"); return false; }
   const base=S.supa||{}; if(!base.url || !base.key){ toast("مفيش اتصال"); return false; }
   const c=base;
-  // a brand-new phone has no sync password yet: read the one-time code with the public key only
-  let tok=null; try{ tok=await supaAuth(); }catch(e){ tok=c.key; }
+  // v40: a brand-new phone has no sync password yet. The code is claimed through a server
+  // function (claim_setup_code) with the public key only, so the public key can never list codes.
   const id=scId(code);
-  const r=await fetch(c.url+"/rest/v1/setup_codes?id=eq."+id+"&select=blob,exp,used", {headers:{"apikey":c.key,"Authorization":"Bearer "+tok}});
+  const r=await fetch(c.url+"/rest/v1/rpc/claim_setup_code", {method:"POST", headers:{"apikey":c.key,"Authorization":"Bearer "+c.key,"Content-Type":"application/json"}, body:JSON.stringify({p_id:id})});
   if(!r.ok){ const m=hubDenyMsg(await r.text().catch(()=>"")); toast(m||"مقدرتش أقرأ الكود"); try{ const el=document.getElementById("setup-code-msg"); if(el&&m) el.textContent=m; }catch(e){} return false; }
-  const rows=await r.json();
-  if(!rows.length){ toast("الكود غلط أو اتستخدم"); return false; }
-  const row=rows[0];
-  if(row.used){ toast("الكود اتستخدم قبل كده"); return false; }
-  if(row.exp && Date.parse(row.exp) < Date.now()){ toast("الكود انتهت صلاحيته"); return false; }
+  const row=await r.json();
+  if(!row || !row.blob){ toast("الكود غلط أو اتستخدم"); return false; }
   let cfg;
   try{ cfg=JSON.parse(SC.scOpen(code, row.blob)); }catch(e){ toast("مقدرتش أفتح الكود"); return false; }
   if(!cfg || !cfg.url){ toast("الكود مش سليم"); return false; }
   S.supaNet={url:cfg.url, key:cfg.key, email:cfg.email, pass:cfg.pass, tok:null, rt:null, exp:0};
   S.path="net";
   save();
-  try{ await fetch(c.url+"/rest/v1/setup_codes?id=eq."+id, {method:"PATCH", headers:{"apikey":c.key,"Authorization":"Bearer "+tok,"Content-Type":"application/json"}, body:JSON.stringify({used:true})}); }catch(e){}
   try{ logAction("setup",{note:"جهاز اتظبط بكود تجهيز"}); }catch(e){}
   toast("تم ✅ الموبايل ده بقى عنده مسار الإنترنت");
   return true;
